@@ -56,6 +56,20 @@ Every top-level document carries an integer `schema_version`. All schemas are at
 
 ### Unreleased
 
+- `action`: new optional `command_prefixes`, the first one or two plain words of each command in a shell line (never arguments), filled by the adapter only when its configuration asks for it. Defaults to empty, so existing documents are unchanged (P2.10a).
+
+- `action`: new optional `domains` (hosts named in the call's input, at most 20) and `data_bytes` (the input's size in bytes), both filled by the adapter's own scan and defaulting to empty and unset. The gate counts bytes only for `external-comms` tools. Existing documents are unchanged (P2.8c).
+
+- `policy`: `anomalies` gains `new_domain` (default off), `new_domain_min_history` (default 20), `max_call_bytes` and `max_task_bytes` (both unset by default). Every detector is still off until set, so existing policies behave as before (P2.8c).
+
+- Ledger summary (inside the `ledger_rotated` event's data) goes to version 2: it adds `domains_seen`, `domain_history` and per-task `out_bytes`. A version 1 summary is still accepted by `verify`, and the gate ignores it and reads the whole ledger (ADR 0014).
+
+- `event`: new `kind` member `ledger_rotated`, the first record of a new ledger segment: it continues the hash chain and pins the archived segment (name, SHA-256, first and last sequence numbers, last hash) in `data`. An additive enum member; a consumer that does not know the kind must ignore it (ADR 0014, P2.1b).
+
+- `action`: new optional `secrets_in_input`, the kinds of secret the adapter found in a call's input (never the secret). It is filled by the adapter's own scan, defaults to empty, and an agent cannot make the gate more lenient by setting it. Existing documents are unchanged.
+
+- `policy`: new `secrets_in_input` (`human` or `alert`, default `human`): what a secret found in the input of a tool that writes, runs commands or sends data does. A person decides by default, so a policy that did not set it now stops such a call for a person; `alert` only records the kinds. It can never allow, and a read-only tool is never stopped by it (P2.12). This tightens the default, so it is recorded here.
+
 - New schema `ledger-checkpoint` (version 1): a signed statement that at record `seq` the ledger's hash was `hash`, with the ledger id (the first record's hash), a time and an SSH signature in the namespace `jarvis-checkpoint`. The signer is not stored; it is whoever the allowed-signers file names for the key. One checkpoint per line in an append-only file kept outside the ledger (task P2.9b, [ADR 0010](adr/0010-identity-and-signing.md)).
 
 - `approval-grant`: new optional `nonce` and `signature` (an SSH signature, namespace `jarvis-approval`, over the request id, nonce and scope; the approver is not signed because it comes from the allowed-signers file). A signature needs a nonce and a command-line grant (task P2.9a, [ADR 0010](adr/0010-identity-and-signing.md)).

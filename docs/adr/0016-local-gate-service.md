@@ -1,8 +1,10 @@
-# ADR 0012: A local gate service for the Claude Code hook
+# ADR 0016: A local gate service for the Claude Code hook
 
-- Status: Accepted (design only; nothing is built yet, task P2.6f builds it)
+- Status: Superseded by ADR 0012 ([A local server for the Claude Code hook](0012-hook-server.md))
 - Date: 2026-11-22
 - Deciders: project owner (task P2.6e), who accepted the design on 2026-11-22. Written by Claude from the measurements below.
+
+> **Do not build from this record.** It was written on a checkout that was behind `main`, where a local hook server had already been designed and built ([ADR 0012](0012-hook-server.md), tasks P2.6f and P2.6h). It is kept only as a record. The task wording, the T-13 threat entry and the open decisions it mentions were not adopted: [TODO.md](../TODO.md) and the [threat model](../threat-model.md) are authoritative. Its measurements and expected timings are not those of the built server.
 
 ## Context
 

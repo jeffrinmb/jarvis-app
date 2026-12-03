@@ -132,7 +132,11 @@ def _dispatch(inp: HookInput, ctx: HookContext) -> HookResult:
 
 
 def _ledger(ctx: HookContext) -> Ledger:
-    return Ledger(ctx.resolve(ctx.cfg.ledger_path), lock_timeout=ctx.cfg.lock_timeout_seconds)
+    return Ledger(
+        ctx.resolve(ctx.cfg.ledger_path),
+        lock_timeout=ctx.cfg.lock_timeout_seconds,
+        rotate_bytes=ctx.cfg.ledger_rotate_bytes,
+    )
 
 
 def _store(ctx: HookContext) -> SessionStore:
@@ -432,6 +436,19 @@ def _capture_usage(inp: HookInput, ctx: HookContext) -> HookResult:
     path = (
         inp.agent_transcript_path if inp.hook_event_name == "SubagentStop" else inp.transcript_path
     )
+    if path and inp.hook_event_name == "SubagentStop" and not Path(path).is_file():
+        # Seen live three times in a week: Claude Code had no file at the subagent's path (it
+        # writes these asynchronously and may not keep them). That is a gap in the token record,
+        # not a fault in the hook, so say so with a note and keep `error` for real failures. The
+        # subagent's own path is not recorded (the note's context still names the main one).
+        _ledger(ctx).append(
+            _note(
+                inp,
+                ctx,
+                {"event": "usage_capture_skipped", "reason": "subagent transcript not found"},
+            )
+        )
+        return HookResult()
     if path:
         capture_usage(inp, ctx, _ledger(ctx), path)
     return HookResult()
