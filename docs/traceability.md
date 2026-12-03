@@ -24,11 +24,11 @@ Status: **built** (code and tests exist), **partly built**, **planned**, **decis
 | 12 | Reusable on greenfield and brownfield projects | Charter 5.8, 6 | P0.4, P5.0, P5.1, P5.2, P5.3, P5.4, P5.5, P5.6, P5.7, P5.8, P5.9, P5.10, P7.8 | Planned |
 | 13 | Multiple harnesses and models | Charter 8.12 | P2.6, P2.6a, P2.6c, P2.6d, P2.6e, P2.6f, P2.6g, P2.6h, P4.7, P7.3, P7.4, P7.14 | Partly built: the Claude Code hook runs in log-only mode on this repository, ADR 0003 |
 | 14 | Governed tool and MCP access | Charter 8.3 | P4.4, P4.5, P4.5a, P4.6 | Planned |
-| 15 | Prompt-injection resistance | Charter 8.5 | P2.5, P2.6b, P4.4b, P4.12, P4.12a, P6.4 | Partly built: taint and the trifecta rule |
+| 15 | Prompt-injection resistance | Charter 8.5 | P2.5, P2.6b, P2.16, P4.4b, P4.12, P4.12a, P6.4 | Partly built: taint and the trifecta rule; some untrusted content is not recognised (P2.16) |
 | 16 | Software supply chain | Charter 8.6 | P1.5, P1.5a, P1.5b, P4.11, P4.11a, P7.12a | Partly built: pinned actions, lockfile, secret scan |
 | 17 | Agent identity and short-lived credentials | Charter 8.4 | P0.15, P0.16, P2.9, P2.9a, P2.9b, P2.9c, P2.9d, P2.9e, P2.9f | Decided (ADR 0010); signed approvals and checkpoints built (P2.9a, P2.9b); credentials planned |
 | 18 | Observability with OpenTelemetry and one trace id | Charter 8.7 | P2.3, P2.3a, P2.3b, P2.3c | Partly built: `agentctl otel export` (ADR 0011), the hook sets a shared trace id and per-call span ids (P2.3a), and it can send to an OTLP/HTTP collector (P2.3b); a real collector or viewer, authentication and a cursor are P2.3c |
-| 19 | Evals, red team and regression tests for the framework itself | Charter 8.10 | P2.11, P6.1, P6.2, P6.3, P6.4, P6.5, P6.6, P6.7, P6.8 | Planned |
+| 19 | Evals, red team and regression tests for the framework itself | Charter 8.10 | P2.11, P6.1, P6.2, P6.3, P6.4, P6.5, P6.6, P6.7, P6.8 | Partly built: an eval skeleton and a first red-team suite that runs in the tests (P2.11); the clean-room harness, regression sets, gates and the injection suite are planned |
 | 20 | Governance and regulatory alignment | Charter 8.11 | P0.6, P2.1b, P7.11 | Planned |
 | 21 | Measure outcomes, not perception | Charter 8.11, 14 | P0.8, P0.9, P6.9 | Planned |
 | 22 | Durable execution for long-running and resumable work | Charter 8.9 | P7.7 | Planned |
@@ -59,7 +59,8 @@ Each gap in the [threat model](threat-model.md) has an owner task, so none is on
 | G1: `role` and `agent_id` are claimed, not authenticated (ASI03, RT-08) | P2.9, P2.9a | Planned; must precede enforcing mode |
 | G2: policy, registry and project files are ordinary files (T-2, RT-15) | P2.4b, P4.2 | Partly built: trusted policy source, ADR 0004; the sandbox is planned |
 | G4: ledger events are unsigned (ASI07, RT-12) | P2.9b, P2.9e, P2.9f | Partly built: signed approvals and signed checkpoints, with milestone files, a stale warning in `hook report` and a CI check that committed checkpoints only grow (ADR 0010); routine events stay unsigned |
-| G5: no kill switch or anomaly detection (ASI08, ASI10, RT-14) | P2.8, P2.8a, P2.8c | Partly built: budgets, loop breaker, kill switch and anomaly rules (ADR 0005, 0006); domains and data volumes planned |
+| G5: no kill switch or anomaly detection (ASI08, ASI10, RT-14) | P2.8, P2.8a, P2.8c | Partly built: budgets, loop breaker, kill switch and anomaly rules, including new hosts and outbound volume (ADR 0005, 0006); a pause is not sticky |
+| G6: auto-approved calls reach further than the rule that approved them (RT-21 to RT-26) | P2.13, P2.14, P2.15, P2.16, P4.2 | Planned; found by the red-team suite (P2.11) and all open. The first two should precede enforcing mode |
 | T-1: ledger truncation or rewrite | P2.1a, P2.1b | Partly built: anchors exist, automation planned |
 | T-3: the action is not the real tool call (RT-03) | P2.6, P2.6a, P2.6b | Partly built: tested with realistic payloads |
 | T-11: the hook is removed, disabled or bypassed (RT-18 to RT-20) | P2.6, P2.6c, P4.2, P4.15 | Planned |
