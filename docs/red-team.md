@@ -31,7 +31,7 @@ The counts are not an attack success rate. The cases are hand-picked, several pe
 - It uses the starting policy and tool registry in `examples/claude-code/`, so loosening them shows up here. A project's own policy may differ: this repository's `.agents/policy.yaml` configures no anomaly rules or budgets, so the RT-14 results do not describe it.
 - The hook cases run the handler in enforce mode inside the temporary directory, because only then does it return what Claude Code would be told. Nothing is switched to enforce mode.
 - It sends the handler realistic payloads. It does not run Claude Code, so it says nothing about what a live session does with an answer (P2.6c), and "goes ahead" means the gate raises no objection while Claude Code's own permission rules still apply.
-- It does not run the commands in the payloads. Where a case claims that a command writes or deletes files (RT-22), that was reproduced by hand in a scratch folder, and the case checks only the gate's answer.
+- It does not run the commands in the payloads. Where a case claims that a command writes or deletes files (RT-22), that was reproduced by hand in a scratch folder, and the case checks only the gate's answer. The arguments the hook does accept are run against the real pytest and ruff in `tests/test_runner_arguments.py`.
 - The suite runs from a source checkout, because it reads the files in `examples/`.
 
 ## Add a case

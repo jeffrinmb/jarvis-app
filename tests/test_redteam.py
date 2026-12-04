@@ -92,6 +92,9 @@ def test_ordinary_work_is_not_stopped(tmp_path):
         world.edit("docs/a.md"),
         world.bash("git status"),
         world.bash("uv run pytest"),
+        world.bash("uv run ruff check . && uv run ruff format --check . && uv run pytest"),
+        world.bash("uv run pytest -x -q --tb=short tests/test_a.py::test_one"),
+        world.call("PowerShell", {"command": "git diff 'HEAD' -- docs/a.md"}),
     ]
     assert [c.describe() for c in calls if c.stopped] == []
 
