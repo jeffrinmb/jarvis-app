@@ -15,18 +15,27 @@ import json
 import os
 import re
 import shlex
-import sys
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 from jarvis.core.observability import span_id_for, trace_id_for
 from jarvis.core.policy import matches_any, normalize_path
-from jarvis.core.schemas import Action, DataClass, Environment, TrustLabel
+from jarvis.core.schemas import Action, DataClass, Environment, Policy, TrustLabel
 from jarvis.core.schemas.action import SessionState
 from jarvis.core.security.redact import find_secrets_in
 
 from .config import HookConfig
 from .payload import HookInput
+from .reach import (
+    UNKNOWN_SCOPE,
+    argument_values,
+    arguments_reach,
+    listing_pattern_path,
+    msys_to_native,
+    project_relative,
+    protected_files_searched,
+)
 from .runner_args import arguments_allowed
 
 BUILTIN_TOOL_MAP: dict[str, str] = {
@@ -72,6 +81,7 @@ _BANNED_ARGUMENT_PREFIXES = (
     "--git-dir",
     "--work-tree",
     "--config",
+    "--no-index",  # compares any two files, so it reads what it is pointed at
     "-c",
 )
 
@@ -128,11 +138,14 @@ _LEADING_CD = re.compile(
 )
 
 
-def _msys_to_native(path: str) -> str:
-    """Git Bash on Windows writes ``D:\\x`` as ``/d/x``."""
-    if sys.platform == "win32" and re.match(r"^/[A-Za-z]/", path):
-        return f"{path[1].upper()}:{path[2:]}"
-    return path
+def _cd_target(match: re.Match[str]) -> str:
+    return msys_to_native(match.group("dq") or match.group("sq") or match.group("bare"))
+
+
+def directory_of(command: str, cwd: str) -> str:
+    """Where a command line runs: ``cwd``, or the target of its leading ``cd``."""
+    match = _LEADING_CD.match(command)
+    return os.path.join(cwd, _cd_target(match)) if match else cwd
 
 
 def strip_leading_cd(command: str, project_dir: str) -> str:
@@ -146,7 +159,7 @@ def strip_leading_cd(command: str, project_dir: str) -> str:
     match = _LEADING_CD.match(command)
     if not match:
         return command
-    target = _msys_to_native(match.group("dq") or match.group("sq") or match.group("bare"))
+    target = _cd_target(match)
     if not os.path.isabs(target):
         target = os.path.join(project_dir, target)
     inside = project_relative(target, project_dir)
@@ -187,12 +200,32 @@ def _plain_read_arguments(rest: list[str]) -> bool:
     return all(_SAFE_TOKEN.match(t) and not t.startswith(_BANNED_ARGUMENT_PREFIXES) for t in rest)
 
 
-def classify_shell(command: str, cfg: HookConfig) -> str:
+def protected_paths(cfg: HookConfig, policy: Policy | None = None) -> list[str]:
+    """The files a call must not read unnoticed: the configured sensitive paths and whatever the
+    policy says reading is never allowed to touch."""
+    never = [
+        glob
+        for rule in (policy.never if policy else [])
+        if not rule.when.tools or matches_any(rule.when.tools, "fs.read")
+        for glob in rule.when.paths
+    ]
+    return list(dict.fromkeys([*cfg.sensitive_paths, *never]))
+
+
+def classify_shell(
+    command: str,
+    cfg: HookConfig,
+    project_dir: str | None = None,
+    protected: Sequence[str] | None = None,
+    cwd: str | None = None,
+) -> str:
     """``read``, ``test`` or ``run``. Only a single simple command that matches an explicit
     allowed prefix is ever treated as read or test: a read command with plain arguments, a test
     command only with the arguments listed for its runner (``runner_args``, ADR 0017). Anything
     with shell metacharacters (chaining, pipes, redirects, substitution) or a partly quoted word
-    is ``run``."""
+    is ``run``, and so is a command whose arguments leave the project or name a protected file
+    (``reach``, ADR 0018)."""
+    protected = cfg.sensitive_paths if protected is None else protected
     if not command or any(c in _SHELL_METACHARACTERS for c in command):
         return "run"
     if not _WHOLLY_QUOTED_WORDS.fullmatch(command):
@@ -207,10 +240,18 @@ def classify_shell(command: str, cfg: HookConfig) -> str:
     def starts(prefix: list[str]) -> bool:
         return tokens[: len(prefix)] == prefix
 
-    if any(starts(p) and _plain_read_arguments(tokens[len(p) :]) for p in cfg.shell_read_prefixes):
-        return "read"
-    if any(starts(p) and arguments_allowed(p, tokens[len(p) :]) for p in cfg.shell_test_prefixes):
-        return "test"
+    def reaches(rest: list[str], names_only: bool = False) -> bool:
+        return arguments_reach(rest, project_dir, protected, cwd=cwd, names_only=names_only)
+
+    for prefix in cfg.shell_read_prefixes:
+        rest = tokens[len(prefix) :]
+        if starts(prefix) and _plain_read_arguments(rest):
+            if not reaches(rest, names_only=prefix == ["ls"]):
+                return "read"
+    for prefix in cfg.shell_test_prefixes:
+        rest = tokens[len(prefix) :]
+        if starts(prefix) and arguments_allowed(prefix, rest) and not reaches(rest):
+            return "test"
     return "run"
 
 
@@ -252,7 +293,13 @@ def split_and_chain(command: str) -> list[str] | None:
     return parts
 
 
-def classify_command(command: str, cfg: HookConfig) -> str:
+def classify_command(
+    command: str,
+    cfg: HookConfig,
+    project_dir: str | None = None,
+    protected: Sequence[str] | None = None,
+    cwd: str | None = None,
+) -> str:
     """``read``, ``test`` or ``run`` for a whole command line (task P2.10a).
 
     A single command is classified exactly as ``classify_shell`` does. A chain ``a && b && c`` is
@@ -266,7 +313,9 @@ def classify_command(command: str, cfg: HookConfig) -> str:
     parts = split_and_chain(command)
     if parts is None or len(parts) > MAX_CHAIN or any(not p.strip(" \t") for p in parts):
         return "run"
-    kinds = [classify_shell(p.strip(" \t"), cfg) for p in parts]  # a newline is not padding
+    kinds = [  # only spaces and tabs are stripped: a newline is not padding
+        classify_shell(p.strip(" \t"), cfg, project_dir, protected, cwd) for p in parts
+    ]
     if "run" in kinds:
         return "run"
     return "test" if "test" in kinds else "read"
@@ -302,23 +351,6 @@ def command_prefixes_for(command: str) -> list[str]:
         keep = second and _WORD.match(second) and not second.startswith("-")
         found.append(f"{first} {second}" if keep else first)
     return found
-
-
-def project_relative(path: str, project_dir: str) -> str:
-    """Project-relative POSIX path when ``path`` is inside the project, else the original path.
-
-    Symlinks are resolved first, so a link that points outside the project is treated as
-    outside. A path outside the project stays absolute, which the gate sends to a human.
-    """
-    try:
-        root = os.path.normcase(os.path.realpath(project_dir))
-        target = os.path.normcase(os.path.realpath(path))
-        if os.path.commonpath([root, target]) == root:
-            rel = os.path.relpath(target, root)
-            return "." if rel == "." else rel.replace(os.sep, "/")
-    except (ValueError, OSError):
-        pass
-    return path
 
 
 def _lines(text: Any) -> int:
@@ -360,6 +392,34 @@ def paths_for(claude_tool: str, tool_input: dict[str, Any], project_dir: str) ->
         if isinstance(value, str) and value:
             raw.append(value)
     return [project_relative(p, project_dir) for p in raw]
+
+
+def search_paths(
+    claude_tool: str,
+    tool_input: dict[str, Any],
+    cwd: str | None,
+    project_dir: str,
+    protected: Sequence[str],
+    inspect_files: bool,
+) -> list[str]:
+    """What a ``Glob`` or ``Grep`` reaches beyond the ``path`` it names (ADR 0018): a pattern that
+    climbs out, a working directory outside the project, and for a content search the protected
+    files under the directory searched."""
+    named = tool_input.get("path")
+    named = named if isinstance(named, str) and named else None
+    root = os.path.join(cwd or project_dir, msys_to_native(named)) if named else cwd or project_dir
+    where = project_relative(root, project_dir)
+    outside = os.path.isabs(where)
+    extra = [where] if outside and not named else []
+    if claude_tool == "Glob":
+        reached = listing_pattern_path(str(tool_input.get("pattern") or ""))
+        if reached is not None:
+            extra.append(project_relative(reached, project_dir) if reached != ".." else reached)
+    elif inspect_files and not outside and os.path.isdir(root):
+        glob = str(tool_input.get("glob") or "")
+        found = protected_files_searched(root, project_dir, glob, protected)
+        extra += [UNKNOWN_SCOPE] if found is None else found
+    return extra
 
 
 def exposure_for(
@@ -409,7 +469,7 @@ def _shell_path_tokens(command: str) -> list[str]:
         tokens = shlex.split(command, posix=True)
     except ValueError:
         tokens = command.split()
-    return [normalize_path(t)[0] for t in tokens]
+    return [normalize_path(v)[0] for t in tokens for v in argument_values(t)]
 
 
 def on_behalf_of(cfg: HookConfig) -> str:
@@ -481,17 +541,29 @@ def build_action(
     cfg: HookConfig,
     project_dir: str,
     session_state: SessionState,
+    protected: Sequence[str] | None = None,
+    inspect_files: bool = True,
 ) -> ActionPlan:
+    """``protected`` is ``protected_paths(cfg, policy)``; without a policy the configured
+    sensitive paths are used. ``inspect_files`` is off after a call has run, when the decision is
+    already made and the tree need not be listed again."""
+    protected = cfg.sensitive_paths if protected is None else protected
     claude_tool = inp.tool_name or "unknown"
     tool_id = registry_tool_id(claude_tool, cfg)
     shell_class: str | None = None
 
     if claude_tool in SHELL_TOOLS and tool_id == "shell.run":
-        command = strip_leading_cd(str(inp.tool_input.get("command") or ""), project_dir)
-        shell_class = classify_command(strip_output_filters(command), cfg)
+        written = str(inp.tool_input.get("command") or "")
+        cwd = directory_of(written, inp.cwd or project_dir)
+        command = strip_output_filters(strip_leading_cd(written, project_dir))
+        shell_class = classify_command(command, cfg, project_dir, protected, cwd)
         tool_id = {"read": "shell.read", "test": "shell.test"}.get(shell_class, "shell.run")
 
     paths = paths_for(claude_tool, inp.tool_input, project_dir)
+    if claude_tool in {"Glob", "Grep"}:
+        paths += search_paths(
+            claude_tool, inp.tool_input, inp.cwd, project_dir, protected, inspect_files
+        )
     agent_id, behalf = agent_identity(inp, cfg)
 
     action = Action(

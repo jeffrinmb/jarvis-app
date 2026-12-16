@@ -49,7 +49,14 @@ from jarvis.core.schemas.event import ToolRef
 
 from .capture import capture_usage
 from .config import HookConfig, HookMode
-from .mapping import agent_identity, build_action, on_behalf_of, safe_session_id, trace_ids
+from .mapping import (
+    agent_identity,
+    build_action,
+    on_behalf_of,
+    protected_paths,
+    safe_session_id,
+    trace_ids,
+)
 from .payload import HookInput
 from .session import SessionStore
 from .source import SourceError, SourceFile, TrustedSource, WorktreeSource
@@ -221,7 +228,9 @@ def _pre_tool_use(inp: HookInput, ctx: HookContext) -> HookResult:
     policy, registry, project, provenance = _load_policy_files(ctx)
     store = _store(ctx)
     loaded = store.load(inp.session_id)
-    plan = build_action(inp, ctx.cfg, str(ctx.project_dir), loaded.state)
+    plan = build_action(
+        inp, ctx.cfg, str(ctx.project_dir), loaded.state, protected_paths(ctx.cfg, policy)
+    )
     extra = {
         **_context(inp, ctx),
         **provenance,
@@ -286,7 +295,7 @@ def _post_tool_use(inp: HookInput, ctx: HookContext) -> HookResult:
     _record_prompt_approval(inp, ctx)
     from jarvis.core.schemas.action import SessionState
 
-    plan = build_action(inp, ctx.cfg, str(ctx.project_dir), SessionState())
+    plan = build_action(inp, ctx.cfg, str(ctx.project_dir), SessionState(), inspect_files=False)
     _store(ctx).update(inp.session_id, plan.exposure)
     failed = inp.hook_event_name == "PostToolUseFailure"
     trace_id, span_id = trace_ids(inp)

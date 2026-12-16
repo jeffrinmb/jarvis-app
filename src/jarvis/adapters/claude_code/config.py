@@ -82,7 +82,8 @@ class HookConfig(StrictModel):
             "**/*.key",
             "**/id_rsa*",
         ],
-        description="Reading these adds restricted data to the session",
+        description="Reading these adds restricted data to the session, and a search or a shell "
+        "command that would read one is not approved by itself (ADR 0018)",
     )
     trust_overrides: dict[str, TrustLabel] = Field(
         default_factory=dict,

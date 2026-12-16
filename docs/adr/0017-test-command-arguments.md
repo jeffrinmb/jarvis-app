@@ -31,8 +31,8 @@ The lists are code, not configuration: a project file that could widen them woul
 - Adding an option means a change to the code and its test, reviewed by a code owner of the adapter.
 - A new version of pytest or ruff could change what a listed option does. The test against the real tools catches a write, not a change in what code is loaded.
 - **Not closed.** The command line is limited; what happens when the command runs is not. Tests execute whatever code is in the tree (RT-24), and a configuration file the agent may edit without a question can add the same options: a `tests/pytest.ini` with `addopts = --junitxml=...` followed by `uv run pytest tests` overwrote a file in a scratch folder (now the open case `RT-24.config-then-test`). Only the sandbox (P4.2) contains this. Until then the hook's classification is not a barrier against a determined agent.
-- A listed path argument is not checked against the secrets rule: `ruff check .env` prints lines of the file. That was approved before this change and still is (P2.14, case `RT-21.linter`).
-- Read prefixes still accept any plain argument outside the ban list. What `git show` and `git diff --no-index` can print is P2.14, and P2.10b must ask the argument question for every prefix it considers.
+- A listed path argument is not checked against the secrets rule by this decision: `ruff check .env` prints lines of the file. [ADR 0018](0018-secrets-and-outside-reads.md) (P2.14) closes that.
+- Read prefixes still accept any plain argument outside the ban list. What a named path may reach is ADR 0018; P2.10b must ask the argument question for every prefix it considers.
 
 ## Alternatives considered
 
