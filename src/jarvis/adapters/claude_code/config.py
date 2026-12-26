@@ -134,7 +134,10 @@ class HookConfig(StrictModel):
             ["uv", "run", "pytest"],
             ["uv", "run", "ruff", "check"],
             ["uv", "run", "ruff", "format", "--check"],
-        ]
+        ],
+        description="Commands treated as test runs. Only pytest and ruff accept arguments after "
+        "the prefix, from a fixed list; any other command is accepted exactly as written "
+        "(ADR 0017)",
     )
 
     record_command_prefixes: bool = Field(

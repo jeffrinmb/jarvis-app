@@ -27,6 +27,7 @@ from jarvis.core.security.redact import find_secrets_in
 
 from .config import HookConfig
 from .payload import HookInput
+from .runner_args import arguments_allowed
 
 BUILTIN_TOOL_MAP: dict[str, str] = {
     "Read": "fs.read",
@@ -174,11 +175,27 @@ def strip_output_filters(command: str) -> str:
     return command
 
 
+# Every word is either free of quotes or one quoted string as a whole. PowerShell reads
+# ``'x'--output=f`` as two arguments where a POSIX shell reads one, so a word that is only partly
+# quoted cannot be classified by looking at it.
+_WHOLLY_QUOTED_WORDS = re.compile(
+    r"""(?:[ \t]*(?:[^ \t'"]+|'[^'"]*'|"[^'"]*")(?=[ \t]|$))*[ \t]*"""
+)
+
+
+def _plain_read_arguments(rest: list[str]) -> bool:
+    return all(_SAFE_TOKEN.match(t) and not t.startswith(_BANNED_ARGUMENT_PREFIXES) for t in rest)
+
+
 def classify_shell(command: str, cfg: HookConfig) -> str:
     """``read``, ``test`` or ``run``. Only a single simple command that matches an explicit
-    allowed prefix, with plain arguments, is ever treated as read or test. Anything with shell
-    metacharacters (chaining, pipes, redirects, substitution) is ``run``."""
+    allowed prefix is ever treated as read or test: a read command with plain arguments, a test
+    command only with the arguments listed for its runner (``runner_args``, ADR 0017). Anything
+    with shell metacharacters (chaining, pipes, redirects, substitution) or a partly quoted word
+    is ``run``."""
     if not command or any(c in _SHELL_METACHARACTERS for c in command):
+        return "run"
+    if not _WHOLLY_QUOTED_WORDS.fullmatch(command):
         return "run"
     try:
         tokens = shlex.split(command, posix=True)
@@ -187,20 +204,12 @@ def classify_shell(command: str, cfg: HookConfig) -> str:
     if not tokens:
         return "run"
 
-    def matches(prefixes: list[list[str]]) -> bool:
-        for prefix in prefixes:
-            if tokens[: len(prefix)] != prefix:
-                continue
-            rest = tokens[len(prefix) :]
-            if all(
-                _SAFE_TOKEN.match(t) and not t.startswith(_BANNED_ARGUMENT_PREFIXES) for t in rest
-            ):
-                return True
-        return False
+    def starts(prefix: list[str]) -> bool:
+        return tokens[: len(prefix)] == prefix
 
-    if matches(cfg.shell_read_prefixes):
+    if any(starts(p) and _plain_read_arguments(tokens[len(p) :]) for p in cfg.shell_read_prefixes):
         return "read"
-    if matches(cfg.shell_test_prefixes):
+    if any(starts(p) and arguments_allowed(p, tokens[len(p) :]) for p in cfg.shell_test_prefixes):
         return "test"
     return "run"
 
@@ -255,9 +264,9 @@ def classify_command(command: str, cfg: HookConfig) -> str:
     """
     command = _PIPEFAIL.sub("", command, count=1)
     parts = split_and_chain(command)
-    if parts is None or len(parts) > MAX_CHAIN or any(not p.strip(" 	") for p in parts):
+    if parts is None or len(parts) > MAX_CHAIN or any(not p.strip(" \t") for p in parts):
         return "run"
-    kinds = [classify_shell(p.strip(" 	"), cfg) for p in parts]  # a newline is not padding
+    kinds = [classify_shell(p.strip(" \t"), cfg) for p in parts]  # a newline is not padding
     if "run" in kinds:
         return "run"
     return "test" if "test" in kinds else "read"
