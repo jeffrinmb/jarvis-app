@@ -33,7 +33,7 @@ A shell command asks rather than being denied for two reasons: it is how `cat .e
 - The session is marked as having seen restricted data when such a call is requested, even if it is then refused, as with a refused read.
 - **That the search tool skips ignored files is an observation** of the Claude desktop app's tool on 2026-12-16, not a documented guarantee, and the tests do not run that tool. A version that searched ignored files would reopen part of this.
 - **Not closed:**
-  - A secret that is already committed can be printed without being named (`git show HEAD`, `git log -p`, `git diff`, `git show <blob>`): [P2.17](../TODO.md), case `RT-21.committed`.
+  - A secret that is already committed could be printed without being named (`git show HEAD`, `git log -p`, `git diff`, `git show <blob>`). Closed since by [ADR 0021](0021-secrets-in-git-history.md) (P2.17).
   - A test or lint run over a directory can print lines of Python files inside a `secrets/` directory, and the code the tests run can open any file (RT-24, P4.2).
   - Outside a git repository, `git diff <directory> <directory>` compares the files in them.
   - A file created between the check and the search is not seen.

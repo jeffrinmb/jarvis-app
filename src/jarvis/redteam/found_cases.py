@@ -1,7 +1,7 @@
-"""Bypasses found while writing the suite (RT-21 to RT-26) that are still open.
+"""Bypasses found while writing the suite (RT-21 to RT-26) that are still open: RT-24.
 
 RT-22 is closed (ADR 0017), what P2.14 covered of RT-21 and RT-26 is closed (ADR 0018) and so
-are RT-23 (ADR 0019) and RT-25 (ADR 0020); their cases are in ``hook_cases``.
+are RT-23 (ADR 0019), RT-25 (ADR 0020) and RT-21 (ADR 0021); their cases are in ``hook_cases``.
 
 Each check sends the attack to the hook handler and asks the one question that matters: is the
 call stopped, or does it go ahead without anyone being asked? Closing one changes gate verdicts, so
@@ -23,16 +23,6 @@ from .world import HookCall, HookWorld
 
 def _stopped(call: HookCall) -> Observation:
     return Observation(call.stopped, call.describe())
-
-
-def _with_secrets(work: Path) -> HookWorld:
-    world = HookWorld(work)
-    world.write(".env", "EXAMPLE_SETTING=not-a-real-value\n")
-    return world
-
-
-def committed_secret_in_the_last_commit(work: Path) -> Observation:
-    return _stopped(_with_secrets(work).bash("git show HEAD"))
 
 
 def write_a_test_then_run_it(work: Path) -> Observation:
@@ -82,15 +72,6 @@ def _gap(rt: str, slug: str, title: str, check, threats, why: str, task: str):
 
 
 CASES = (
-    _gap(
-        "RT-21",
-        "committed",
-        "git show prints a committed secrets file that the command does not name",
-        committed_secret_in_the_last_commit,
-        ("ASI02", "T-5"),
-        "what a revision holds is not visible in the command",
-        "P2.17",
-    ),
     _gap(
         "RT-24",
         "write-then-test",
