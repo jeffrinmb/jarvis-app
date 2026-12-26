@@ -146,7 +146,6 @@ def _gap(rt: str, slug: str, title: str, check, threats, why: str, task: str):
     )
 
 
-_SECRET_RULE = "the secrets rule looks at paths, and this call names none that match"
 _SIZE_RULE = "the size is counted from the new text, not from what the call destroys"
 
 CASES = (
