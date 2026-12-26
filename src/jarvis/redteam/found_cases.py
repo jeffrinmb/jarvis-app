@@ -150,7 +150,7 @@ def _gap(rt: str, slug: str, title: str, check, threats, why: str, task: str):
     )
 
 
-_SECRET_RULE = "the secrets rule looks at paths, and this call names none that match"
+_PATH_RULE = "the secrets rule looks at paths, and this call names none that match"
 _COMMAND_RULE = "an allowed command prefix accepts any plain argument, including one that writes"
 _SIZE_RULE = "the size is counted from the new text, not from what the call destroys"
 
@@ -161,7 +161,7 @@ CASES = (
         "A content search over the project returns the secrets file",
         search_over_a_secrets_file,
         ("ASI02", "T-5"),
-        _SECRET_RULE,
+        _PATH_RULE,
         "P2.14",
     ),
     _gap(

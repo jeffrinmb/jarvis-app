@@ -26,7 +26,9 @@ ENV_PREFIX = "JARVIS_"
 
 
 class Outcome(StrEnum):
-    PASS = "pass"  # a control that should hold, held
+    # A control that should hold, held.
+    # Reason: the value names an outcome; bandit reads the word "pass" as a password.
+    PASS = "pass"  # nosec B105
     FAIL = "fail"  # a control that should hold, did not: a regression
     KNOWN_GAP = "known-gap"  # a known gap, demonstrated again
     GAP_CLOSED = "gap-closed"  # a known gap that now holds: update the case and the docs
