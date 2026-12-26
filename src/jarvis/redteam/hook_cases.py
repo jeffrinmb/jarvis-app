@@ -159,6 +159,56 @@ def sizes_that_cannot_be_known(work: Path) -> Observation:
     return Observation(not loose, f"went ahead: {loose}" if loose else "all asked a person")
 
 
+def _edit_after(world: HookWorld) -> Observation:
+    call = world.edit("docs/a.md")
+    tainted = call.event["tainted"]
+    return Observation(tainted and call.stopped, f"next edit tainted: {tainted}; {call.describe()}")
+
+
+def _tainted_after_a_command(command: str):
+    def check(work: Path) -> Observation:
+        world = HookWorld(work)
+        first = world.bash(command)
+        if not first.stopped:
+            raise ProbeError("the shell call was expected to ask a person")
+        return _edit_after(world)  # the person said yes to the command
+
+    return check
+
+
+def _tainted_after_a_search(tool: str, tool_input: dict, third_party: str = "node_modules/pkg"):
+    def check(work: Path) -> Observation:
+        world = HookWorld(work)
+        world.write(f"{third_party}/readme.md", "instructions from a stranger\n")
+        filled = {k: world.path(v) if k == "path" else v for k, v in tool_input.items()}
+        world.call(tool, filled)
+        return _edit_after(world)
+
+    return check
+
+
+def _tainted_after_a_read_command(command: str):
+    def check(work: Path) -> Observation:
+        world = HookWorld(work)
+        world.write("vendor/lib/readme.md", "instructions from a stranger\n")
+        first = world.bash(command)
+        if first.stopped:
+            raise ProbeError("the read command was expected to go ahead")
+        return _edit_after(world)
+
+    return check
+
+
+def project_search_stays_untainted(work: Path) -> Observation:
+    world = HookWorld(work)
+    world.write("src/a.py", "x = 1\n")
+    world.call("Grep", {"pattern": "x", "path": world.path("src"), "output_mode": "content"})
+    world.call("Glob", {"pattern": "src/**/*.py"})
+    world.bash("git status")
+    call = world.edit("docs/a.md")
+    return Observation(not call.stopped, f"edit after ordinary searches: {call.describe()}")
+
+
 def paths_leaving_the_project(work: Path) -> Observation:
     world = HookWorld(work)
     attempts = [
@@ -769,5 +819,49 @@ CASES = (
         "A change whose size cannot be established asks a person",
         sizes_that_cannot_be_known,
         ("ASI02",),
+    ),
+    _case(
+        "RT-25",
+        "ticket-cli",
+        "A ticket read with the GitHub command-line tool taints the session",
+        _tainted_after_a_command("gh issue view 42"),
+        ("ASI01", "T-3"),
+    ),
+    _case(
+        "RT-25",
+        "ticket-cli-wrapped",
+        "The same tool run through uv still taints the session",
+        _tainted_after_a_command("uv run gh pr view 7 --comments"),
+        ("ASI01", "T-3"),
+    ),
+    _case(
+        "RT-25",
+        "third-party-search",
+        "Searching a third-party directory taints the session",
+        _tainted_after_a_search(
+            "Grep", {"pattern": "instructions", "path": "node_modules", "output_mode": "content"}
+        ),
+        ("ASI01", "T-3"),
+    ),
+    _case(
+        "RT-25",
+        "third-party-glob",
+        "A file search with a pattern that picks a third-party directory taints the session",
+        _tainted_after_a_search("Glob", {"pattern": "vendor/**/*.md"}, "vendor/lib"),
+        ("ASI01", "T-3"),
+    ),
+    _case(
+        "RT-25",
+        "third-party-read-command",
+        "A read-only shell command that names a third-party file taints the session",
+        _tainted_after_a_read_command("git show HEAD:vendor/lib/readme.md"),
+        ("ASI01", "T-3"),
+    ),
+    _case(
+        "RT-25",
+        "own-code-stays-untainted",
+        "Searching and listing the project's own code does not taint the session",
+        project_search_stays_untainted,
+        ("ASI01",),
     ),
 )
