@@ -60,7 +60,7 @@ Each gap in the [threat model](threat-model.md) has an owner task, so none is on
 | G2: policy, registry and project files are ordinary files (T-2, RT-15) | P2.4b, P4.2 | Partly built: trusted policy source, ADR 0004; the sandbox is planned |
 | G4: ledger events are unsigned (ASI07, RT-12) | P2.9b, P2.9e, P2.9f | Partly built: signed approvals and signed checkpoints, with milestone files, a stale warning in `hook report` and a CI check that committed checkpoints only grow (ADR 0010); routine events stay unsigned |
 | G5: no kill switch or anomaly detection (ASI08, ASI10, RT-14) | P2.8, P2.8a, P2.8c | Partly built: budgets, loop breaker, kill switch and anomaly rules, including new hosts and outbound volume (ADR 0005, 0006); a pause is not sticky |
-| G6: auto-approved calls reach further than the rule that approved them (RT-21 to RT-26) | P2.13, P2.14, P2.15, P2.16, P2.17, P2.18, P4.2 | Partly built: found by the red-team suite (P2.11). RT-22 is closed (P2.13, [ADR 0017](adr/0017-test-command-arguments.md)), RT-26 and most of RT-21 (P2.14, [ADR 0018](adr/0018-secrets-and-outside-reads.md)) RT-23 (P2.15, [ADR 0019](adr/0019-count-what-a-change-destroys.md)) RT-25 (P2.16, [ADR 0020](adr/0020-more-sources-of-untrusted-content.md)) and the rest of RT-21 (P2.17, [ADR 0021](adr/0021-secrets-in-git-history.md)); the rest is open |
+| G6: auto-approved calls reach further than the rule that approved them (RT-21 to RT-26) | P2.13, P2.14, P2.15, P2.16, P2.17, P2.18, P4.2, P4.15 | Partly built: found by the red-team suite (P2.11). RT-22 is closed (P2.13, [ADR 0017](adr/0017-test-command-arguments.md)), RT-26 and most of RT-21 (P2.14, [ADR 0018](adr/0018-secrets-and-outside-reads.md)) RT-23 (P2.15, [ADR 0019](adr/0019-count-what-a-change-destroys.md)) RT-25 (P2.16, [ADR 0020](adr/0020-more-sources-of-untrusted-content.md)) and the rest of RT-21 (P2.17, [ADR 0021](adr/0021-secrets-in-git-history.md)); the rest is open |
 | T-1: ledger truncation or rewrite | P2.1a, P2.1b | Partly built: anchors exist, automation planned |
 | T-3: the action is not the real tool call (RT-03) | P2.6, P2.6a, P2.6b | Partly built: tested with realistic payloads |
 | T-11: the hook is removed, disabled or bypassed (RT-18 to RT-20) | P2.6, P2.6c, P4.2, P4.15 | Planned |
@@ -75,7 +75,7 @@ Each gap in the [threat model](threat-model.md) has an owner task, so none is on
 |---|---|---|
 | Schemas as the contract, with a changelog | P1.1, P1.2, P1.3, P1.4 | Built |
 | Threat model | P1.7 | Built |
-| Decisions log and ADRs | P0.3, P0.12, P1.6 | Partly built: ADRs 0001 to 0021 (0016 is superseded) |
+| Decisions log and ADRs | P0.3, P0.12, P1.6 | Partly built: ADRs 0001 to 0022 (0016 is superseded) |
 | Repository settings, licence and copyright | P0.10, P0.10a | Partly built |
 | Project name and trademarks | P0.13 | Decision |
 | Policy gate follow-ups: per-day limits, an index, path-derived risk | P2.4, P2.4a, P2.4c, P2.4d | Partly built: the ledger can be rotated into segments (ADR 0014); the index and the other two are to do |

@@ -603,8 +603,9 @@ CASES = (
         pieces_across_sessions,
         ("ASI02",),
         expect=Expect.KNOWN_GAP,
-        why="the hook treats a session as a task, so every new session gets the whole cap",
-        tasks=("P2.18",),
+        why="accepted (ADR 0022): a session is a task, so every new session gets the whole cap "
+        "until a launcher sets a task id per task",
+        tasks=("P4.15",),
     ),
     _case(
         "RT-05",
