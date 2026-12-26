@@ -89,6 +89,12 @@ class HookConfig(StrictModel):
         default_factory=dict,
         description="Registry tool id -> trust of its output (for example a vetted MCP tool)",
     )
+    untrusted_commands: list[str] = Field(
+        default_factory=lambda: ["gh", "glab", "hub", "tea", "jira", "acli"],
+        description="Command-line clients whose output is written by other people (tickets, pull "
+        "requests, comments). A shell command that runs one brings untrusted content in, whatever "
+        "it is asked to show (ADR 0020)",
+    )
     network_markers: list[str] = Field(
         default_factory=lambda: [
             "curl",

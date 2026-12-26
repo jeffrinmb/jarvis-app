@@ -9,6 +9,10 @@ environment: dev
 # Paths whose contents should be treated as untrusted when read (third-party or downloaded code).
 # untrusted_paths: ["**/node_modules/**", "**/vendor/**"]
 
+# Command-line clients whose output other people write (tickets, pull requests). Running one taints
+# the session, whatever it is asked to show (ADR 0020).
+# untrusted_commands: [gh, glab, hub, tea, jira, acli]
+
 # A vetted tool whose output you trust (registry tool id -> trust).
 # trust_overrides:
 #   mcp__internal_docs__search: internal

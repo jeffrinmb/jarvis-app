@@ -38,6 +38,7 @@ from .reach import (
     protected_files_searched,
 )
 from .runner_args import arguments_allowed
+from .taint_sources import read_targets, runs_any
 
 BUILTIN_TOOL_MAP: dict[str, str] = {
     "Read": "fs.read",
@@ -426,15 +427,39 @@ def search_paths(
     return extra
 
 
+def taint_targets(
+    claude_tool: str,
+    tool_input: dict[str, Any],
+    paths: Sequence[str],
+    cwd: str | None,
+    project_dir: str,
+) -> list[str]:
+    """What a call looks at, for the untrusted path patterns (ADR 0020): a search or a shell
+    command also looks at the directory it runs in, which the paths it names do not show."""
+    if claude_tool in READ_TOOLS:
+        root = None
+        if claude_tool in {"Glob", "Grep"} and not tool_input.get("path"):
+            root = project_relative(cwd or project_dir, project_dir)
+        return read_targets(claude_tool, tool_input, paths, root)
+    if claude_tool in SHELL_TOOLS:
+        written = str(tool_input.get("command") or "")
+        where = project_relative(directory_of(written, cwd or project_dir), project_dir)
+        return read_targets(claude_tool, tool_input, [], where)
+    return []
+
+
 def exposure_for(
     claude_tool: str,
     tool_id: str,
     tool_input: dict[str, Any],
     paths: list[str],
     cfg: HookConfig,
+    targets: Sequence[str] = (),
 ) -> Exposure:
     """What this call is about to put in front of the model. Applied when the call is
-    *requested*, so a lost or failed ``PostToolUse`` cannot hide an exposure."""
+    *requested*, so a lost or failed ``PostToolUse`` cannot hide an exposure. ``targets`` are
+    further path-like strings the call looks at (``taint_sources.read_targets``), which count
+    towards the untrusted path patterns but are not paths the gate sees."""
     trust: list[TrustLabel] = []
     data: list[DataClass] = []
 
@@ -443,13 +468,19 @@ def exposure_for(
     elif claude_tool in {"WebFetch", "WebSearch"} or claude_tool.startswith("mcp__"):
         trust.append(TrustLabel.UNTRUSTED)
     elif claude_tool in READ_TOOLS:
-        normalised = [normalize_path(p)[0] for p in paths]
+        normalised = [normalize_path(p)[0] for p in [*paths, *targets]]
         untrusted = any(matches_any(cfg.untrusted_paths, p) for p in normalised)
         trust.append(TrustLabel.UNTRUSTED if untrusted else TrustLabel.INTERNAL)
     elif claude_tool in SHELL_TOOLS:
         command = str(tool_input.get("command") or "")
         lowered = command.lower()
-        if any(marker in lowered for marker in cfg.network_markers):
+        tokens = _shell_path_tokens(command)
+        looked_at = [*tokens, *(f"{t}/_" for t in tokens), *(normalize_path(t)[0] for t in targets)]
+        if (
+            any(marker in lowered for marker in cfg.network_markers)
+            or runs_any(command, cfg.untrusted_commands)
+            or any(matches_any(cfg.untrusted_paths, p) for p in looked_at)
+        ):
             trust.append(TrustLabel.UNTRUSTED)
         else:
             trust.append(TrustLabel.INTERNAL)
@@ -592,5 +623,12 @@ def build_action(
         secrets_in_input=find_secrets_in(inp.tool_input),
         session=session_state,
     )
-    exposure = exposure_for(claude_tool, tool_id, inp.tool_input, paths, cfg)
+    exposure = exposure_for(
+        claude_tool,
+        tool_id,
+        inp.tool_input,
+        paths,
+        cfg,
+        taint_targets(claude_tool, inp.tool_input, paths, inp.cwd, project_dir),
+    )
     return ActionPlan(action, claude_tool, shell_class, exposure)
