@@ -27,6 +27,7 @@ from jarvis.core.security.redact import find_secrets_in
 
 from .change_size import ON_DISK, count_lines
 from .config import HookConfig
+from .history import history_reaches
 from .payload import HookInput
 from .reach import (
     UNKNOWN_SCOPE,
@@ -226,7 +227,7 @@ def classify_shell(
     command only with the arguments listed for its runner (``runner_args``, ADR 0017). Anything
     with shell metacharacters (chaining, pipes, redirects, substitution) or a partly quoted word
     is ``run``, and so is a command whose arguments leave the project or name a protected file
-    (``reach``, ADR 0018)."""
+    (``reach``, ADR 0018), or whose revisions hold one (``history``, ADR 0021)."""
     protected = cfg.sensitive_paths if protected is None else protected
     if not command or any(c in _SHELL_METACHARACTERS for c in command):
         return "run"
@@ -245,10 +246,17 @@ def classify_shell(
     def reaches(rest: list[str], names_only: bool = False) -> bool:
         return arguments_reach(rest, project_dir, protected, cwd=cwd, names_only=names_only)
 
+    def history_reaches_secrets(prefix: list[str], rest: list[str]) -> bool:
+        if project_dir is None or prefix[:1] != ["git"] or len(prefix) != 2:
+            return False
+        return history_reaches(prefix[1], rest, project_dir, cwd or project_dir, protected)
+
     for prefix in cfg.shell_read_prefixes:
         rest = tokens[len(prefix) :]
         if starts(prefix) and _plain_read_arguments(rest):
-            if not reaches(rest, names_only=prefix == ["ls"]):
+            if not reaches(rest, names_only=prefix == ["ls"]) and not history_reaches_secrets(
+                prefix, rest
+            ):
                 return "read"
     for prefix in cfg.shell_test_prefixes:
         rest = tokens[len(prefix) :]
