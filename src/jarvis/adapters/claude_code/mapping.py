@@ -25,6 +25,7 @@ from jarvis.core.schemas import Action, DataClass, Environment, Policy, TrustLab
 from jarvis.core.schemas.action import SessionState
 from jarvis.core.security.redact import find_secrets_in
 
+from .change_size import ON_DISK, count_lines
 from .config import HookConfig
 from .payload import HookInput
 from .reach import (
@@ -353,18 +354,21 @@ def command_prefixes_for(command: str) -> list[str]:
     return found
 
 
-def _lines(text: Any) -> int:
-    if not isinstance(text, str) or not text:
-        return 0
-    return text.count("\n") + 1
+def diff_lines_for(
+    claude_tool: str, tool_input: dict[str, Any], project_dir: str | None = None
+) -> int | None:
+    """Lines an edit touches, as an upper bound. ``None`` when it cannot be known.
 
-
-def diff_lines_for(claude_tool: str, tool_input: dict[str, Any]) -> int | None:
-    """Lines an edit touches, as an upper bound. ``None`` when it cannot be known."""
+    Without ``project_dir`` only the call's own text is counted. With it, the file about to
+    change is read too, so overwriting a file with nothing, replacing every occurrence and
+    deleting a notebook cell count what they destroy (ADR 0019, task P2.15).
+    """
+    if project_dir is not None and claude_tool in ON_DISK:
+        return ON_DISK[claude_tool](tool_input, project_dir)
     if claude_tool == "Write":
-        return _lines(tool_input.get("content"))
+        return count_lines(tool_input.get("content"))
     if claude_tool == "Edit":
-        return _lines(tool_input.get("old_string")) + _lines(tool_input.get("new_string"))
+        return count_lines(tool_input.get("old_string")) + count_lines(tool_input.get("new_string"))
     if claude_tool == "MultiEdit":
         edits = tool_input.get("edits")
         if not isinstance(edits, list):
@@ -373,10 +377,10 @@ def diff_lines_for(claude_tool: str, tool_input: dict[str, Any]) -> int | None:
         for edit in edits:
             if not isinstance(edit, dict):
                 return None
-            total += _lines(edit.get("old_string")) + _lines(edit.get("new_string"))
+            total += count_lines(edit.get("old_string")) + count_lines(edit.get("new_string"))
         return total
     if claude_tool == "NotebookEdit":
-        return _lines(tool_input.get("new_source"))
+        return count_lines(tool_input.get("new_source"))
     return None
 
 
@@ -546,7 +550,7 @@ def build_action(
 ) -> ActionPlan:
     """``protected`` is ``protected_paths(cfg, policy)``; without a policy the configured
     sensitive paths are used. ``inspect_files`` is off after a call has run, when the decision is
-    already made and the tree need not be listed again."""
+    already made: the tree is not listed again and no file is read to count a change."""
     protected = cfg.sensitive_paths if protected is None else protected
     claude_tool = inp.tool_name or "unknown"
     tool_id = registry_tool_id(claude_tool, cfg)
@@ -574,7 +578,9 @@ def build_action(
         tool_id=tool_id,
         environment=Environment(cfg.environment),
         paths=paths,
-        diff_lines=diff_lines_for(claude_tool, inp.tool_input),
+        diff_lines=diff_lines_for(
+            claude_tool, inp.tool_input, project_dir if inspect_files else None
+        ),
         # The kinds only: the input itself is never kept (task P2.12).
         command_prefixes=(
             command_prefixes_for(str(inp.tool_input.get("command") or ""))

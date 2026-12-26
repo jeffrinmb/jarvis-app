@@ -87,9 +87,22 @@ def test_each_row_names_the_tasks_its_open_parts_wait_for():
 
 def test_ordinary_work_is_not_stopped(tmp_path):
     world = HookWorld(tmp_path)
+    small = world.write("docs/small.md", "one\ntwo\nthree\n")
+    book = world.write(
+        "docs/n.ipynb", json.dumps({"cells": [{"id": "c0", "source": ["x = 1\n", "y = 2"]}]})
+    )
     calls = [
         world.read("docs/a.md"),
         world.edit("docs/a.md"),
+        world.call("Write", {"file_path": small, "content": "one\ntwo\n"}),
+        world.call(
+            "Edit",
+            {"file_path": small, "old_string": "t", "new_string": "T", "replace_all": True},
+        ),
+        world.call(
+            "NotebookEdit",
+            {"notebook_path": book, "cell_id": "c0", "new_source": "", "edit_mode": "delete"},
+        ),
         world.bash("git status"),
         world.bash("uv run pytest"),
         world.bash("uv run ruff check . && uv run ruff format --check . && uv run pytest"),

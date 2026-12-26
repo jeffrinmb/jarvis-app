@@ -35,7 +35,11 @@ def payload(project, event, session="s1", tool_use_id="toolu_1", **extra):
         "cwd": str(project),
         "permission_mode": "default",
         "tool_name": "Edit",
-        "tool_input": {"file_path": str(project / "docs" / "a.md"), "old_string": "a"},
+        "tool_input": {
+            "file_path": str(project / "docs" / "a.md"),
+            "old_string": "a",
+            "new_string": "b",
+        },
         **extra,
     }
     if tool_use_id:
