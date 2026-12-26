@@ -1,8 +1,8 @@
 # ADR 0022: Does a new session restart the cumulative edit total?
 
-- Status: **Draft: options for the owner's decision.** Nothing here changes any verdict until one is chosen
+- Status: Accepted (option A)
 - Date: 2026-12-26
-- Deciders: the owner ([P2.18](../TODO.md)); Claude Code drafted the options and a recommendation
+- Deciders: the owner chose option A on 2026-12-26 ([P2.18](../TODO.md)); Claude Code drafted the options and a recommendation
 
 ## Context
 
@@ -26,16 +26,18 @@ What I could not measure: how often people start new sessions on the same projec
 
 Everything except A tightens verdicts and needs the owner's approval to build, as before.
 
-## Recommendation
+## Decision
 
-**Choose A, and record it as an accepted risk until the orchestrator exists.**
+**A: a session stays the task. It is an accepted risk until the orchestrator exists.** The reasons, from the draft:
 
 - The cap's job is to bound unattended or injected work inside one session, and that holds.
 - Splitting a change over sessions needs a person (or a launcher) to start them. A person is already in the loop at each start; a launcher is the thing to constrain, and it does not exist yet. P4.15 already says the orchestrator "enforces limits outside the harness as well", so a per-task id set by the launcher belongs there.
 - B and C make ordinary work ask far more often, at a time when the prompt rate is what stands in the way of enforce mode (P2.10, ADR 0015).
 - D is the fallback if interactive sessions start to be chained by tooling before the orchestrator is built. It would need a ceiling chosen from real per-day data, which can be gathered with the ledger that is already recorded (`agentctl hook report`).
 
-If A is chosen, the change is small and touches no verdict: mark this ADR Accepted with the choice, re-point `RT-04.across-sessions` and the threat-model row from P2.18 to P4.1 and P4.15, tick P2.18, and say in `docs/claude-code-hook.md` that cumulative limits follow `JARVIS_TASK_ID`.
+Done with the choice, and no verdict changes: `RT-04.across-sessions` and the threat-model row now wait for P4.15 instead of P2.18 (the case stays an open gap, now an accepted one), P2.18 is ticked, P4.15 says the launcher sets `JARVIS_TASK_ID` per task so that cumulative limits follow the work, and `docs/claude-code-hook.md` says so too.
+
+**Revisit** if interactive sessions start to be chained by tooling before the orchestrator is built: then option D, with a ceiling taken from real per-day data (`agentctl hook report`).
 
 ## What I have not checked
 

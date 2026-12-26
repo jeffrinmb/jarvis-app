@@ -163,4 +163,4 @@ Every decision records: the tool and its registry id, the project-relative paths
 
 `.agents/claude-code.yaml` (see `examples/claude-code/claude-code.yaml`). Everything has a safe default: the mode, the role the session acts in, the environment (never production), who is accountable (`on_behalf_of`, then `$JARVIS_ON_BEHALF_OF`, then the OS user), which paths are untrusted or sensitive, which vetted tools' output you trust, and the shell prefixes treated as read or test.
 
-Environment variables: `JARVIS_HOOK_MODE`, `JARVIS_ON_BEHALF_OF`, `JARVIS_TASK_ID` (cumulative limits are per task; the default is one task per Claude Code session), `JARVIS_STATE_DIR`, and `CLAUDE_PROJECT_DIR` (set by Claude Code).
+Environment variables: `JARVIS_HOOK_MODE`, `JARVIS_ON_BEHALF_OF`, `JARVIS_TASK_ID` (cumulative limits are per task; the default is one task per Claude Code session, which the owner kept on purpose: [ADR 0022](adr/0022-cumulative-edit-total-across-sessions.md); a launcher sets it per task), `JARVIS_STATE_DIR`, and `CLAUDE_PROJECT_DIR` (set by Claude Code).
