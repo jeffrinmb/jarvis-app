@@ -83,6 +83,19 @@ def runs_any(command: str, programs: Sequence[str]) -> bool:
     return any(name in wanted for name in command_names(command))
 
 
+def _outside(path: str) -> bool:
+    """A path that is not inside the project: absolute on this system or on the other one (a
+    ``/x`` path has no drive on Windows), or climbing out."""
+    normal = path.replace("\\", "/")
+    return (
+        os.path.isabs(path)
+        or normal.startswith("/")
+        or bool(re.match(r"^[A-Za-z]:", normal))
+        or normal == ".."
+        or normal.startswith("../")
+    )
+
+
 def _child(directory: str) -> str:
     """A directory stands for what is under it: patterns such as ``**/vendor/**`` match the files
     in ``vendor``, not ``vendor`` itself."""
@@ -101,7 +114,7 @@ def read_targets(
     found: list[str] = []
     for path in paths:
         found += [path, _child(path)]
-    if search_root is not None and not os.path.isabs(search_root):
+    if search_root is not None and not _outside(search_root):
         found.append(_child(search_root))
     if claude_tool == "Glob":
         found.append(str(tool_input.get("pattern") or ""))

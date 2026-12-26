@@ -76,8 +76,9 @@ def test_a_search_with_no_path_looks_at_where_it_runs():
     assert got == ["vendor/lib/_"]
 
 
-def test_a_root_outside_the_project_adds_nothing():
-    assert read_targets("Grep", {"pattern": "x"}, [], "/elsewhere") == []
+@pytest.mark.parametrize("root", ["/elsewhere", "C:/elsewhere", "C:\\elsewhere", "..", "../x"])
+def test_a_root_outside_the_project_adds_nothing(root):
+    assert read_targets("Grep", {"pattern": "x"}, [], root) == []
 
 
 def test_the_patterns_that_choose_files_are_looked_at():
