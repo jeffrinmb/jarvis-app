@@ -71,6 +71,7 @@ More diagrams (decision routing, pipeline and gates, memory, learning loop, inje
 | [Dogfood log](docs/dogfood-log.md) | What happened when the hook ran on this repository: numbers, false positives fixed, latency, and decisions still open |
 | [Traceability](docs/traceability.md) | Every requirement mapped to the tasks that deliver it, so nothing we decided to build is untracked |
 | [Threat model](docs/threat-model.md) | The ten OWASP agentic risks mapped to controls, gaps and red-team cases, plus threats specific to this framework |
+| [Red-team suite](docs/red-team.md) | How to run the attack cases against the gate and the hook, how to read the result, and what it does not cover |
 | [Schema changelog](docs/schema-changelog.md) | Versioning policy for the schemas, how to change one, and the change history |
 | [Agent instructions](AGENTS.md) | Rules and environment notes for any coding agent working here (Claude Code reads it through `CLAUDE.md`) |
 | [Handoff](docs/HANDOFF.md) | Current state, what is live, what waits for a decision and what to do next, for whoever picks the work up |
@@ -97,7 +98,8 @@ Details and task lists are in [docs/TODO.md](docs/TODO.md).
 ```
 src/jarvis/
   core/       schemas and ledger (built); orchestrator, policy, council, memory,
-              gates, tools, security, evals (stubs, built in later phases)
+              gates, tools, security (stubs, built in later phases); evals (skeleton)
+  redteam/    the red-team suite: uv run python -m jarvis.redteam
   adapters/   harness adapters (Claude Code first; stub)
   cli.py      the agentctl command
 packs/        greenfield, brownfield, per-stack conventions (planned)
